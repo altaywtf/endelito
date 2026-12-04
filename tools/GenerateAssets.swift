@@ -23,14 +23,8 @@ func savePNG(_ image: NSImage, to url: URL) throws {
     try png.write(to: url)
 }
 
-func image(size: Int, scale: CGFloat, draw: (CGRect) -> Void) -> NSImage {
+func image(size: Int, scale: CGFloat, draw: (CGRect) -> Void) throws -> NSImage {
     let pointSize = CGFloat(size) / scale
-    let image = NSImage(size: NSSize(width: pointSize, height: pointSize))
-    image.lockFocus()
-    NSGraphicsContext.current?.imageInterpolation = .high
-    draw(CGRect(x: 0, y: 0, width: pointSize, height: pointSize))
-    image.unlockFocus()
-
     guard let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: size,
@@ -42,13 +36,16 @@ func image(size: Int, scale: CGFloat, draw: (CGRect) -> Void) -> NSImage {
         colorSpaceName: .deviceRGB,
         bytesPerRow: 0,
         bitsPerPixel: 0
-    ) else {
-        return image
+    ),
+    let context = NSGraphicsContext(bitmapImageRep: rep)
+    else {
+        throw NSError(domain: "GenerateAssets", code: 2)
     }
 
     rep.size = NSSize(width: pointSize, height: pointSize)
     NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current = context
+    context.imageInterpolation = .high
     draw(CGRect(x: 0, y: 0, width: pointSize, height: pointSize))
     NSGraphicsContext.restoreGraphicsState()
 
@@ -120,7 +117,7 @@ let iconSizes = [
 ]
 
 for variant in iconSizes {
-    let rendered = image(size: variant.pixels, scale: 1) { rect in
+    let rendered = try image(size: variant.pixels, scale: 1) { rect in
         NSColor.clear.setFill()
         rect.fill()
         drawMark(
@@ -133,7 +130,7 @@ for variant in iconSizes {
     try savePNG(rendered, to: iconset.appendingPathComponent(variant.name))
 }
 
-let template = image(size: 44, scale: 2) { rect in
+let template = try image(size: 44, scale: 2) { rect in
     NSColor.clear.setFill()
     rect.fill()
     drawMark(in: rect, foreground: .black, background: nil, lineScale: 0.06, insetScale: 0.12)

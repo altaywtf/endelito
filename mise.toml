@@ -1,6 +1,8 @@
 [tasks.verify]
 description = "Verify changed Endelito sources"
 sources = [
+  ".github/workflows/ci.yml",
+  ".releaserc.json",
   "Makefile",
   "VERSION",
   "app/**",
@@ -8,6 +10,7 @@ sources = [
   "scripts/test-bridge.mjs",
   "scripts/test-playback.mjs",
   "scripts/test-catalog.mjs",
+  "scripts/test-release-contract.mjs",
   "tools/**",
 ]
 run = "make verify"

@@ -3,7 +3,6 @@ struct TestPlaybackIntent {
     static func main() {
         var intent = PlaybackIntent()
 
-        // A pause during navigation or the post-load delay invalidates queued play.
         for _ in ["navigation", "delay"] {
             let queued = intent.begin(play: true)
             _ = intent.begin(play: false)
@@ -12,7 +11,7 @@ struct TestPlaybackIntent {
 
         let obsolete = intent.begin(play: true)
         precondition(intent.startAttempt(obsolete))
-        intent.cancel() // An unrelated navigation also rejects an in-flight callback.
+        intent.cancel()
         precondition(!intent.isCurrent(obsolete))
         precondition(!intent.retry(obsolete))
         precondition(!intent.pendingPlay)
@@ -21,9 +20,9 @@ struct TestPlaybackIntent {
         intent.finish(obsolete)
         precondition(intent.pendingPlay)
         precondition(intent.startAttempt(replacement))
-        precondition(!intent.startAttempt(replacement)) // Duplicate load/delay callback.
+        precondition(!intent.startAttempt(replacement))
         intent.finish(replacement)
-        precondition(!intent.startAttempt(replacement)) // Success consumes the intent.
+        precondition(!intent.startAttempt(replacement))
 
         let missing = intent.begin(play: true)
         for _ in 0..<2 {

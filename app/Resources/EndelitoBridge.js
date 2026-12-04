@@ -7,7 +7,9 @@
   const post = (message) => {
     try {
       window.webkit?.messageHandlers?.endelito?.postMessage(message);
-    } catch (_) {}
+    } catch (error) {
+      globalThis.console?.error?.("Endelito bridge postMessage failed:", error);
+    }
   };
   const unsubscribeFrom = (callbacks, cb) => () => callbacks.delete(cb);
   const noop = async () => {};
@@ -230,7 +232,10 @@
       if (!media) return;
 
       if (action === "play") {
-        media.play?.().catch?.(() => {});
+        media.play?.()?.catch?.((error) => {
+          if (error?.name === "NotAllowedError" || error?.name === "AbortError") return;
+          globalThis.console?.error?.("Endelito media.play() failed:", error);
+        });
       } else if (action === "pause") {
         media.pause?.();
       }
@@ -253,9 +258,6 @@
     }
   };
 
-  // Endel's web player expects the desktop Electron preload API to exist.
-  // Endelito implements only the small subset needed for playback/menu state
-  // and leaves unsupported native surfaces as inert no-ops.
   window.electron = {
     app: { getVersion: async () => "endelito/__ENDELITO_VERSION__" },
     iap: {

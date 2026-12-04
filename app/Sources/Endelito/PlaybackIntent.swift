@@ -1,4 +1,8 @@
-// Tokens keep delayed work and JavaScript callbacks tied to the latest command.
+enum PlaybackAction: String {
+    case play
+    case pause
+}
+
 struct PlaybackIntent {
     private(set) var generation = 0
     private(set) var pendingPlay = false

@@ -35,8 +35,9 @@ const createMedia = ({ paused = true, ended = false, muted = false, loop = false
   };
 };
 
-const runBridge = ({ href = "https://play.endel.io/en/soundscape/focus", button = createButton(), media = [createMedia()] } = {}) => {
+const runBridge = ({ href = "https://play.endel.io/en/soundscape/focus", button = createButton(), media = [createMedia()], postMessage } = {}) => {
   const posted = [];
+  const errors = [];
   const listeners = new Map();
 
   const document = {
@@ -73,6 +74,10 @@ const runBridge = ({ href = "https://play.endel.io/en/soundscape/focus", button 
       messageHandlers: {
         endelito: {
           postMessage(message) {
+            if (postMessage) {
+              postMessage(message);
+              return;
+            }
             posted.push(message);
           }
         }
@@ -111,6 +116,7 @@ const runBridge = ({ href = "https://play.endel.io/en/soundscape/focus", button 
     document,
     location: window.location,
     history,
+    console: { error: (...args) => errors.push(args) },
     setTimeout: window.setTimeout,
     setInterval: window.setInterval,
     MutationObserver: window.MutationObserver,
@@ -120,7 +126,7 @@ const runBridge = ({ href = "https://play.endel.io/en/soundscape/focus", button 
   vm.runInContext(source, context);
 
   assert.equal(typeof window.__endelito?.nativePlaybackClick, "function");
-  return { window, posted };
+  return { window, posted, errors };
 };
 
 const assertResult = (actual, expected) => {
@@ -192,5 +198,26 @@ assert.equal(unknown.posted.some((message) => message.type === "playback"), fals
 for (const action of ["play", "pause"]) {
   assertResult(unknown.window.__endelito.nativePlaybackClick(action), { ok: true, x: 30 });
 }
+
+const brokenPost = runBridge({
+  postMessage() {
+    throw new Error("handler disconnected");
+  }
+});
+assert.ok(brokenPost.errors.some(([label, err]) => label === "Endelito bridge postMessage failed:" && err?.message === "handler disconnected"));
+
+const playFailureMedia = createMedia();
+playFailureMedia.play = () => Promise.reject(new Error("decode failed"));
+const playFailure = runBridge({ media: [playFailureMedia] });
+playFailure.window.__endelito.playbackCommand("play");
+await new Promise((resolve) => setImmediate(resolve));
+assert.ok(playFailure.errors.some(([label, err]) => label === "Endelito media.play() failed:" && err?.message === "decode failed"));
+
+const autoplayBlockedMedia = createMedia();
+autoplayBlockedMedia.play = () => Promise.reject(Object.assign(new Error("autoplay blocked"), { name: "NotAllowedError" }));
+const autoplayBlocked = runBridge({ media: [autoplayBlockedMedia] });
+autoplayBlocked.window.__endelito.playbackCommand("play");
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(autoplayBlocked.errors.length, 0);
 
 console.log("test-bridge: ok");

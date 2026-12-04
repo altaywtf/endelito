@@ -11,7 +11,6 @@ VERSION_FILE := VERSION
 RELEASE_VERSION ?= $(shell if test -f "$(VERSION_FILE)"; then tr -d '[:space:]' < "$(VERSION_FILE)"; else printf dev; fi)
 ARCH := $(shell uname -m)
 APPLICATIONS_DIR ?= /Applications
-PREFIX ?= $(shell if command -v brew >/dev/null 2>&1; then brew --prefix; elif test -d /opt/homebrew/bin; then printf /opt/homebrew; else printf /usr/local; fi)
 SOURCES_JSON := app/Resources/sources.json
 CODESIGN_IDENTITY ?=
 
@@ -74,13 +73,11 @@ run: build
 
 install: build
 	ditto --rsrc --extattr "$(APP_DIR)" "$(APPLICATIONS_DIR)/$(APP_NAME).app"
-	rm -f "$(PREFIX)/bin/endelito"
 	@printf 'install: %s\n' "$(APPLICATIONS_DIR)/$(APP_NAME).app"
 	@printf 'install: open the app once from Applications if Launch Services has not registered it yet\n'
 
 uninstall:
 	rm -rf "$(APPLICATIONS_DIR)/$(APP_NAME).app"
-	rm -f "$(PREFIX)/bin/endelito"
 	@printf 'uninstall: removed %s\n' "$(APPLICATIONS_DIR)/$(APP_NAME).app"
 
 smoke: build
@@ -91,10 +88,11 @@ verify:
 	$(MAKE) test-bridge
 	$(MAKE) test-playback
 	node scripts/test-catalog.mjs
+	node scripts/test-release-contract.mjs
 	$(MAKE) smoke
 
 clean: clean-app
-	rm -rf bin "$(DIST_DIR)"
+	rm -rf "$(DIST_DIR)"
 
 clean-app:
 	rm -rf "$(APP_DIR)"

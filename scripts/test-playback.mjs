@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -6,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = fs.readFileSync(path.join(root, "app/Sources/Endelito/main.swift"), "utf8");
+assert.ok(/private let sessionStore = WKWebsiteDataStore\.default\(\)/.test(source), "sessionStore must use WKWebsiteDataStore.default()");
+assert.ok(/configuration\.websiteDataStore = sessionStore/.test(source), "WKWebViewConfiguration must use sessionStore");
 const section = (start, end) => {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);
@@ -18,8 +21,6 @@ const methods = [
   section("    private func schedulePlay", "    private func sendMenuCommand"),
   section("    func webView(\n        _ webView: WKWebView,\n        didFinish", "    func webView(\n        _ webView: WKWebView,\n        createWebViewWith")
 ].join("\n");
-// Only UI/environment effects are stubs. Command, timer, callback and navigation
-// methods above are compiled verbatim from the production AppDelegate.
 const fixture = String.raw`
 import Foundation
 
@@ -83,10 +84,10 @@ func testPlaybackWiring() {
         _ = probe.playbackIntent.begin(play: true)
         probe.webView(view, didStartProvisionalNavigation: nav)
         if finishBeforePause { probe.webView(view, didFinish: nav) }
-        probe.sendPlaybackCommand("pause")
+        probe.sendPlaybackCommand(.pause)
         if !finishBeforePause { probe.webView(view, didFinish: nav) }
         DispatchQueue.main.tick()
-        precondition(view.callbacks.count == 1) // Only the explicit pause.
+        precondition(view.callbacks.count == 1)
         precondition(!probe.playbackState.isPlaying)
     }
     let superseded = WiringProbe()
@@ -108,9 +109,9 @@ func testPlaybackWiring() {
 
     let cold = WiringProbe()
     let initial = WKNavigation()
-    cold.requestedNavigation = initial // ensurePlayerLoaded's initial load.
+    cold.requestedNavigation = initial
     cold.playerView!.isLoading = true
-    cold.sendPlaybackCommand("play")
+    cold.sendPlaybackCommand(.play)
     cold.webView(cold.playerView!, didStartProvisionalNavigation: initial)
     precondition(cold.playbackIntent.pendingPlay)
     precondition(cold.playerView!.callbacks.isEmpty)
@@ -121,26 +122,26 @@ func testPlaybackWiring() {
     precondition(cold.playerView!.clicks == 1)
     cold.webView(cold.playerView!, didFinish: initial)
     DispatchQueue.main.tick()
-    precondition(cold.playerView!.callbacks.isEmpty) // Successful intent consumed.
+    precondition(cold.playerView!.callbacks.isEmpty)
 
     let reloading = WiringProbe()
-    reloading.sendPlaybackCommand("play")
+    reloading.sendPlaybackCommand(.play)
     reloading.reload(nil)
     reloading.playerView!.respond(rect)
     precondition(reloading.playerView!.clicks == 0)
-    reloading.sendPlaybackCommand("play")
+    reloading.sendPlaybackCommand(.play)
     reloading.webView(reloading.playerView!, didStartProvisionalNavigation: reloading.playerView!.nextNavigation)
     precondition(reloading.playbackIntent.pendingPlay)
 
     let stale = WiringProbe()
-    stale.sendPlaybackCommand("play")
-    stale.sendPlaybackCommand("pause")
-    stale.playerView!.respond(rect) // Old JS play callback must not click.
+    stale.sendPlaybackCommand(.play)
+    stale.sendPlaybackCommand(.pause)
+    stale.playerView!.respond(rect)
     precondition(stale.playerView!.clicks == 0)
     stale.playerView!.respond(["ok": true, "skipped": "already-paused"])
 
     let navigation = WiringProbe()
-    navigation.sendPlaybackCommand("play")
+    navigation.sendPlaybackCommand(.play)
     navigation.webView(navigation.playerView!, didStartProvisionalNavigation: WKNavigation())
     navigation.playerView!.respond(missing)
     DispatchQueue.main.tick()
@@ -157,15 +158,15 @@ func testPlaybackWiring() {
     precondition(obsolete.pageURL == nil)
 
     let pausedRetry = WiringProbe()
-    pausedRetry.sendPlaybackCommand("play")
+    pausedRetry.sendPlaybackCommand(.play)
     pausedRetry.playerView!.respond(missing)
-    pausedRetry.sendPlaybackCommand("pause")
+    pausedRetry.sendPlaybackCommand(.pause)
     DispatchQueue.main.tick()
     precondition(pausedRetry.playerView!.callbacks.count == 1)
     precondition(!pausedRetry.playbackState.isPlaying)
 
     let retry = WiringProbe()
-    retry.sendPlaybackCommand("play")
+    retry.sendPlaybackCommand(.play)
     for _ in 0..<3 {
         retry.playerView!.respond(missing)
         DispatchQueue.main.tick()
@@ -176,7 +177,7 @@ func testPlaybackWiring() {
     precondition(retry.writtenPlayback.last == false)
     precondition(retry.menuPlayback.last == false)
     precondition(retry.debug.last?["playbackError"] as? String == "no-playback-button")
-    retry.sendPlaybackCommand("play")
+    retry.sendPlaybackCommand(.play)
     retry.playerView!.respond(rect)
     precondition(retry.playerView!.clicks == 1)
 }

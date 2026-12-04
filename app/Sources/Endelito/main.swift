@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc private func togglePlayback(_ sender: Any?) {
-        sendPlaybackCommand(playbackState.isPlaying ? "pause" : "play")
+        sendPlaybackCommand(playbackState.isPlaying ? .pause : .play)
     }
 
     @objc private func runDynamicMenuItem(_ sender: NSMenuItem) {
@@ -224,28 +224,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         return item
     }
 
-    private func sendPlaybackCommand(_ action: String) {
+    private func sendPlaybackCommand(_ action: PlaybackAction) {
         ensurePlayerLoaded(showWindow: false)
-        let generation = playbackIntent.begin(play: action == "play")
-        switch action {
-        case "play":
-            playbackState = PlaybackState(isPlaying: true)
-        case "pause":
-            playbackState = PlaybackState(isPlaying: false)
-        case "toggle":
-            playbackState = PlaybackState(isPlaying: !playbackState.isPlaying)
-        default:
-            break
-        }
+        let isPlay = action == .play
+        let generation = playbackIntent.begin(play: isPlay)
+        playbackState = PlaybackState(isPlaying: isPlay)
         rebuildStatusMenu()
         writeState()
 
-        if action == "play", playerView?.isLoading == true { return }
-        if action == "play" || action == "pause" || action == "toggle" {
-            if action != "play" || playbackIntent.startAttempt(generation) {
-                clickPlaybackButton(action, generation: generation)
-            }
-            return
+        if isPlay, playerView?.isLoading == true { return }
+        if !isPlay || playbackIntent.startAttempt(generation) {
+            clickPlaybackButton(action, generation: generation)
         }
     }
 
@@ -267,12 +256,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func schedulePlay(after delay: TimeInterval, generation: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard self.playbackIntent.startAttempt(generation) else { return }
-            self.clickPlaybackButton("play", generation: generation)
+            self.clickPlaybackButton(.play, generation: generation)
         }
     }
 
-    private func clickPlaybackButton(_ action: String, generation: Int) {
-        playerView?.evaluateJavaScript("__endelito.nativePlaybackClick(\(jsonString(action)))") { result, error in
+    private func clickPlaybackButton(_ action: PlaybackAction, generation: Int) {
+        playerView?.evaluateJavaScript("__endelito.nativePlaybackClick(\(jsonString(action.rawValue)))") { result, error in
             guard self.playbackIntent.isCurrent(generation) else { return }
             if let error {
                 self.playbackIntent.finish(generation)
@@ -284,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                   rect["ok"] as? Bool == true
             else {
                 self.writeDebug(["nativeClickResult": result ?? "nil"])
-                if action == "play",
+                if action == .play,
                    let result = result as? [String: Any],
                    result["reason"] as? String == "no-playback-button" {
                     if self.playbackIntent.retry(generation) {
@@ -471,7 +460,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             return true
         }
 
-        // about:blank / empty host frames are ignored; only Endel origins may drive state.
+        // SAFETY: only Endel origins may drive native state; reject about:blank and empty hosts.
         writeDebug([
             "ignoredBridgeMessage": true,
             "host": host,
@@ -577,8 +566,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        // A superseded load can start after a newer source request was issued.
-        // Preserve that request until its own start callback arrives.
         if let requestedNavigation {
             guard navigation === requestedNavigation else { return }
         } else {
