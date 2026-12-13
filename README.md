@@ -1,25 +1,18 @@
 # Endelito
 
-A macOS menu bar player for [Endel](https://play.endel.io/en), built with Swift
-and WebKit. Choose a soundscape, play or pause, and open the player to sign in.
-The website session persists across app restarts.
+Play [Endel](https://play.endel.io/en) soundscapes from the macOS menu bar.
 
-## Install
+[Download Endelito](https://github.com/altaywtf/endelito/releases/latest) for macOS 13 or later.
+Unzip it and move `Endelito.app` to Applications. The app is signed and notarized.
 
-Download the signed, notarized app from
-[GitHub Releases](https://github.com/altaywtf/endelito/releases/latest), unzip it,
-and move `Endelito.app` to Applications. Requires macOS 13 or later.
-
-Open Endelito, then choose **Show Player** from its menu bar item to sign in.
-The **Source** submenu selects a soundscape. If playback fails, show the
-player, resolve any website prompt, and retry.
-
-To build from source, see [Contributing](CONTRIBUTING.md).
+Open **Show Player** to sign in, then choose a soundscape under **Source**.
+Your session persists across restarts. If playback stops, open the player
+and check for a website prompt.
 
 ## Privacy
 
-WebKit session data, `state.json` and `debug.json` under
-`~/Library/Application Support/Endelito/` can hold cookies, account details,
-and page URLs. Sanitize them before sharing.
+WebKit data, `state.json` and `debug.json` in
+`~/Library/Application Support/Endelito/` can contain cookies, account details
+and page URLs. Remove private data before sharing.
 
-[MIT License](LICENSE).
+[Build from source](CONTRIBUTING.md#build) · [MIT](LICENSE)
