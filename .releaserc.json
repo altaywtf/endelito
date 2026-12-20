@@ -8,6 +8,10 @@
       "@jno21/semantic-release-github-commit",
       {
         "files": ["VERSION"],
+        "authorName": "semantic-release-bot",
+        "authorEmail": "semantic-release-bot@martynus.net",
+        "committerName": "semantic-release-bot",
+        "committerEmail": "semantic-release-bot@martynus.net",
         "commitMessage": "chore(release): ${nextRelease.version} [skip ci]"
       }
     ],

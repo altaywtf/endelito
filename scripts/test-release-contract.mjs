@@ -22,6 +22,14 @@ const meetsMinimum = major > 12 || (major === 12 && (minor > 0 || (minor === 0 &
 assert.ok(meetsMinimum, `@semantic-release/github must be >= 12.0.9, found ${major}.${minor}.${patch}`);
 
 const releaserc = JSON.parse(readFileSync(new URL("../.releaserc.json", import.meta.url), "utf8"));
+const commitPlugin = releaserc.plugins.find(([name]) => name === "@jno21/semantic-release-github-commit");
+for (const role of ["author", "committer"]) {
+  assert.deepEqual(
+    [commitPlugin[1][`${role}Name`], commitPlugin[1][`${role}Email`]],
+    ["semantic-release-bot", "semantic-release-bot@martynus.net"],
+    `github-commit 1.0.1 only omits the legacy bot ${role} so GitHub can sign the VERSION commit`
+  );
+}
 const githubPlugin = releaserc.plugins?.find((entry) => Array.isArray(entry) && entry[0] === "@semantic-release/github");
 assert.ok(githubPlugin, ".releaserc.json must configure @semantic-release/github");
 assert.equal(githubPlugin[1]?.draftRelease, true, "@semantic-release/github must set draftRelease: true");
