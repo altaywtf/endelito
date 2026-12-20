@@ -7,10 +7,7 @@ sources = [
   "VERSION",
   "app/**",
   "scripts/smoke.sh",
-  "scripts/test-bridge.mjs",
-  "scripts/test-playback.mjs",
-  "scripts/test-catalog.mjs",
-  "scripts/test-release-contract.mjs",
+  "scripts/test-*.mjs",
   "tools/**",
 ]
 run = "make verify"

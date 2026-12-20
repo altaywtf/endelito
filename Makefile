@@ -85,10 +85,7 @@ smoke: build
 
 verify:
 	$(MAKE) check-js
-	$(MAKE) test-bridge
-	$(MAKE) test-playback
-	node scripts/test-catalog.mjs
-	node scripts/test-release-contract.mjs
+	for script in scripts/test-*.mjs; do node "$$script" || exit 1; done
 	$(MAKE) smoke
 
 clean: clean-app
