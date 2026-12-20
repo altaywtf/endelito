@@ -6,8 +6,18 @@ enum PlaybackAction: String {
 struct PlaybackIntent {
     private(set) var generation = 0
     private(set) var pendingPlay = false
+    private(set) var explicitlyPaused = false
     private var inFlight = false
     private var retriesRemaining = 0
+
+    mutating func command(_ action: PlaybackAction) -> Int {
+        explicitlyPaused = action == .pause
+        return begin(play: action == .play)
+    }
+
+    mutating func observedPlayback(isPlaying: Bool) {
+        if isPlaying { explicitlyPaused = false }
+    }
 
     mutating func begin(play: Bool) -> Int {
         generation += 1

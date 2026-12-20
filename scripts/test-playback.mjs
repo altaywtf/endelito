@@ -16,6 +16,7 @@ const section = (start, end) => {
   return source.slice(from, to).replaceAll("private ", "").replaceAll("@objc ", "");
 };
 const methods = [
+  section("    private func sourceChanged", "    private func writeState"),
   section("    @objc private func reload", "    @objc private func togglePlayback"),
   section("    private func sendPlaybackCommand", "    private func loadSource"),
   section("    private func schedulePlay", "    private func sendMenuCommand"),
@@ -76,6 +77,31 @@ final class WiringProbe {
 func testPlaybackWiring() {
     let missing: [String: Any] = ["ok": false, "reason": "no-playback-button"]
     let rect: [String: Any] = ["ok": true, "x": 10.0, "y": 20.0]
+    let delayed = WiringProbe()
+    delayed.playbackState.isPlaying = true
+    delayed.sendPlaybackCommand(.pause)
+    delayed.sourceChanged("sleep", wasPlaying: true)
+    DispatchQueue.main.tick()
+    let view = delayed.playerView!
+    precondition(delayed.sourceSlug == "sleep")
+    precondition(view.callbacks.count == 1, "source change queued play after pause")
+    view.respond(rect)
+    precondition(view.clicks == 1, "source change discarded the pending pause")
+    delayed.sourceChanged("focus", wasPlaying: true)
+    DispatchQueue.main.tick()
+    precondition(view.callbacks.isEmpty)
+    delayed.sendPlaybackCommand(.play)
+    view.respond(rect)
+    precondition(view.clicks == 2)
+
+    let switching = WiringProbe()
+    switching.sendPlaybackCommand(.pause)
+    switching.playerView!.respond(["ok": true, "skipped": "already-paused"])
+    switching.playbackIntent.observedPlayback(isPlaying: true)
+    switching.sourceChanged("sleep", wasPlaying: true)
+    DispatchQueue.main.tick()
+    switching.playerView!.respond(rect)
+    precondition(switching.playerView!.clicks == 1)
     for finishBeforePause in [false, true] {
         let probe = WiringProbe()
         let view = probe.playerView!

@@ -227,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func sendPlaybackCommand(_ action: PlaybackAction) {
         ensurePlayerLoaded(showWindow: false)
         let isPlay = action == .play
-        let generation = playbackIntent.begin(play: isPlay)
+        let generation = playbackIntent.command(action)
         playbackState = PlaybackState(isPlaying: isPlay)
         rebuildStatusMenu()
         writeState()
@@ -480,10 +480,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         switch type {
         case "playback":
-            if let state = body["state"] as? [String: Any] {
-                playbackState = PlaybackState(
-                    isPlaying: state["isPlaying"] as? Bool ?? playbackState.isPlaying
-                )
+            if let state = body["state"] as? [String: Any], let playing = state["isPlaying"] as? Bool {
+                playbackIntent.observedPlayback(isPlaying: playing)
+                playbackState = PlaybackState(isPlaying: playing)
                 rebuildStatusMenu()
                 writeState()
             }
@@ -497,17 +496,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             if let source = body["source"] as? String,
                let normalizedSource = normalizedSourceSlug(source),
                normalizedSource != sourceSlug {
-                let shouldResume = playbackState.isPlaying || body["wasPlaying"] as? Bool == true
-                let generation = playbackIntent.begin(play: shouldResume)
-                sourceSlug = normalizedSource
-                rebuildStatusMenu()
-                writeState()
-                if shouldResume {
-                    schedulePlay(after: 1, generation: generation)
-                }
+                sourceChanged(normalizedSource, wasPlaying: body["wasPlaying"] as? Bool == true)
             }
         default:
             break
+        }
+    }
+
+    private func sourceChanged(_ source: String, wasPlaying: Bool) {
+        sourceSlug = source
+        rebuildStatusMenu()
+        writeState()
+        guard !playbackIntent.explicitlyPaused else { return }
+        let shouldResume = playbackState.isPlaying || wasPlaying
+        let generation = playbackIntent.begin(play: shouldResume)
+        if shouldResume {
+            schedulePlay(after: 1, generation: generation)
         }
     }
 
