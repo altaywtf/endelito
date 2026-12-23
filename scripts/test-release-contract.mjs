@@ -34,4 +34,15 @@ const githubPlugin = releaserc.plugins?.find((entry) => Array.isArray(entry) && 
 assert.ok(githubPlugin, ".releaserc.json must configure @semantic-release/github");
 assert.equal(githubPlugin[1]?.draftRelease, true, "@semantic-release/github must set draftRelease: true");
 
+const order = [
+  "uses: cycjimmy/semantic-release-action@",
+  "uses: actions/attest@",
+  "gh attestation verify",
+  'gh release edit "$RELEASE_TAG" --draft=false',
+].map((mark) => releaseJob.indexOf(mark));
+assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)), "release job must build, attest, verify, then publish");
+const attestStep = releaseJob.split(/^      - /m).find((step) => step.includes("uses: actions/attest@"));
+assert.match(attestStep, /if: steps\.release\.outputs\.new_release_published == 'true'/, "attest only a zip that this run built");
+assert.match(attestStep, /subject-path: dist\/\*\.zip/, "attest the local build, never a downloaded draft");
+
 console.log("release-contract: ok");

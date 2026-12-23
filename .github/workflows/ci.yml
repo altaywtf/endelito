@@ -42,7 +42,9 @@ jobs:
       name: release
       deployment: false
     permissions:
+      attestations: write
       contents: read
+      id-token: write
     concurrency:
       group: release-${{ github.repository }}-main
       cancel-in-progress: false
@@ -100,6 +102,12 @@ jobs:
           NOTARY_API_KEY_ID: ${{ vars.APPLE_NOTARY_API_KEY_ID }}
           NOTARY_API_ISSUER_ID: ${{ vars.APPLE_NOTARY_API_ISSUER_ID }}
 
+      - name: Attest built asset
+        if: steps.release.outputs.new_release_published == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
       - name: Resolve release target
         id: release-target
         env:
@@ -112,8 +120,7 @@ jobs:
           if [[ -z "$tag" ]]; then
             draft_tags="$(
               gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                --jq '.[] | select(.draft) | .tag_name' \
-                | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+                --jq '.[] | select(.draft) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))'
             )"
             draft_count="$(printf '%s\n' "$draft_tags" | awk 'NF { count++ } END { print count + 0 }')"
             if (( draft_count > 1 )); then
@@ -153,19 +160,35 @@ jobs:
             echo "published=$([[ "$is_draft" == "false" ]] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Verify draft asset manifest
+      - name: Verify draft asset
         if: steps.release-target.outputs.present == 'true' && steps.release-target.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ steps.release-bot.outputs.token }}
           RELEASE_TAG: ${{ steps.release-target.outputs.tag }}
+          VERSION: ${{ steps.release-target.outputs.version }}
         run: |
           set -euo pipefail
-          asset_count="$(
-            gh release view "$RELEASE_TAG" --json assets \
-              --jq '[.assets[].name | select(test("^endelito-[0-9]+\\.[0-9]+\\.[0-9]+-macos-[^.]+\\.zip$"))] | length'
-          )"
-          if [[ "$asset_count" != "1" ]]; then
-            echo "expected exactly one notarized Endelito zip, found $asset_count" >&2
+          asset="endelito-$VERSION-macos-arm64.zip"
+          names="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          if [[ "$names" != "$asset" ]]; then
+            printf 'expected only %s in the draft, found: %s\n' "$asset" "$names" >&2
+            exit 1
+          fi
+          gh release download "$RELEASE_TAG" --pattern "$asset" --dir draft
+
+      - name: Verify draft attestation
+        if: steps.release-target.outputs.present == 'true' && steps.release-target.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release-target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! gh attestation verify draft/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$(git rev-parse "$RELEASE_TAG^{commit}^")"; then
+            echo "::error::The $RELEASE_TAG draft was not attested by the run that built it. Delete the draft and push a fix, which releases the next version."
             exit 1
           fi
 
@@ -174,7 +197,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.release-bot.outputs.token }}
           RELEASE_TAG: ${{ steps.release-target.outputs.tag }}
-        run: gh release edit "$RELEASE_TAG" --draft=false
+        run: |
+          set -euo pipefail
+          expected="sha256:$(shasum -a 256 draft/*.zip | awk '{print $1}')"
+          actual="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].digest')"
+          [[ "$actual" == "$expected" ]]
+          gh release edit "$RELEASE_TAG" --draft=false
 
       - name: Verify immutable release
         if: steps.release-target.outputs.present == 'true'
