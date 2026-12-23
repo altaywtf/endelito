@@ -18,4 +18,5 @@ environment, build, processes, and state files for debugging.
 Push to `main` or squash-merge a PR; [CI](.github/workflows/ci.yml) and
 [.releaserc.json](.releaserc.json) decide what publishes. `v*` tags and
 releases are immutable: to recover a failed publish, fix the cause and rerun
-the failed workflow.
+the failed workflow. If its draft has no attestation, delete the draft and push
+a `fix:` commit, which releases the next version.
