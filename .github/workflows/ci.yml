@@ -188,7 +188,7 @@ jobs:
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
             --source-ref refs/heads/main \
             --source-digest "$(git rev-parse "$RELEASE_TAG^{commit}^")"; then
-            echo "::error::The $RELEASE_TAG draft was not attested by the run that built it. Delete the draft and push a fix, which releases the next version."
+            echo "::error::The $RELEASE_TAG draft was not attested by the run that built it. Delete the draft and push a 'fix:' commit, which releases the next version."
             exit 1
           fi
 
