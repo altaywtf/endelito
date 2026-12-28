@@ -11,6 +11,7 @@ make package-release RELEASE_VERSION=2.0.3  # stage an ad-hoc build in dist/Ende
 make install   # copies it to /Applications; set APPLICATIONS_DIR to change
 ```
 
+Builds target the minimum macOS version in [Info.plist](app/Info.plist).
 Local builds default to `dev`. The [release workflow](.github/workflows/release.yml)
 stamps the planned version and signs the staged app on a separate runner.
 

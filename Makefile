@@ -8,6 +8,7 @@ RESOURCES_DIR := $(CONTENTS_DIR)/Resources
 DIST_DIR := dist
 PACKAGE_DIR := $(DIST_DIR)/$(APP_NAME)
 RELEASE_VERSION ?= dev
+MIN_MACOS := $(shell plutil -extract LSMinimumSystemVersion raw -o - app/Info.plist)
 APPLICATIONS_DIR ?= /Applications
 SOURCES_JSON := app/Resources/sources.json
 
@@ -24,7 +25,7 @@ build-app:
 	cp "$(SOURCES_JSON)" "$(RESOURCES_DIR)/sources.json"
 	swift tools/GenerateAssets.swift "$(RESOURCES_DIR)"
 	iconutil -c icns "$(RESOURCES_DIR)/AppIcon.iconset" -o "$(RESOURCES_DIR)/AppIcon.icns"
-	xcrun swiftc -Osize -framework AppKit -framework WebKit -o "$(MACOS_DIR)/$(EXECUTABLE)" app/Sources/Endelito/*.swift
+	xcrun swiftc -target "$$(uname -m)-apple-macosx$(MIN_MACOS)" -Osize -framework AppKit -framework WebKit -o "$(MACOS_DIR)/$(EXECUTABLE)" app/Sources/Endelito/*.swift
 	codesign --force --sign - "$(APP_DIR)"
 	du -sh "$(APP_DIR)"
 
