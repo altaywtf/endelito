@@ -79,7 +79,8 @@ jobs:
           path: Endelito
       - run: chmod +x Endelito/Endelito.app/Contents/MacOS/Endelito
       - run: codesign --verify --deep --strict Endelito/Endelito.app
-      - run: lipo -verify_arch arm64 Endelito/Endelito.app/Contents/MacOS/Endelito
+      - run: lipo -archs Endelito/Endelito.app/Contents/MacOS/Endelito | grep -Fx arm64
+        shell: bash
       - uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
         with:
           p12-file-base64: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
