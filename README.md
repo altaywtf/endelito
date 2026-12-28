@@ -12,7 +12,7 @@
 
 ## First launch
 
-Endelito is signed and notarized. If the release includes `SHA256SUMS`,
+The download is signed and notarized for Apple silicon. If the release includes `SHA256SUMS`,
 download it beside the ZIP and run `shasum -a 256 -c SHA256SUMS` in that directory.
 
 1. Unzip the download and move `Endelito.app` to Applications.
