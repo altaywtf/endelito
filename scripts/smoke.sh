@@ -14,7 +14,11 @@ fail() {
 test -x "$APP/Contents/MacOS/Endelito" || fail "missing app executable"
 minimum="$(plutil -extract LSMinimumSystemVersion raw -o - "$PLIST")"
 targets="$(xcrun vtool -show-build "$APP/Contents/MacOS/Endelito" | awk '$1 == "minos" { print $2 }' | sort -u)"
-test "$targets" = "$minimum" || fail "executable targets macOS $targets, Info.plist requires $minimum"
+normalize() {
+  sed -E 's/(\.0)+$//' <<< "$1"
+}
+test -n "$targets" && test "$(normalize "$targets")" = "$(normalize "$minimum")" ||
+  fail "executable targets macOS $targets, Info.plist requires $minimum"
 test -f "$RESOURCES/EndelitoBridge.js" || fail "missing WebKit bridge script"
 test -f "$RESOURCES/sources.json" || fail "missing sources catalog"
 test -f "$RESOURCES/AppIcon.icns" || fail "missing app icon"
