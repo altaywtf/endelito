@@ -1,48 +1,44 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-const releaseStart = ci.search(/^  release:\s*$/m);
-assert.notEqual(releaseStart, -1, "ci.yml must define a release job");
-const afterRelease = ci.slice(releaseStart + 1);
-const nextJobOffset = afterRelease.search(/^  \S/m);
-const releaseJob = nextJobOffset === -1 ? ci.slice(releaseStart) : ci.slice(releaseStart, releaseStart + 1 + nextJobOffset);
+const source = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+const { jobs, concurrency } = JSON.parse(execFileSync("/usr/bin/ruby", [
+  "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.safe_load(STDIN.read, aliases: true))",
+], { input: source, encoding: "utf8" }));
 
-const concurrencyStart = releaseJob.search(/^    concurrency:\s*$/m);
-assert.notEqual(concurrencyStart, -1, "release job must define concurrency");
-const afterConcurrency = releaseJob.slice(concurrencyStart + 1);
-const nextKeyOffset = afterConcurrency.search(/^    \S/m);
-const concurrencyBlock = nextKeyOffset === -1 ? releaseJob.slice(concurrencyStart) : releaseJob.slice(concurrencyStart, concurrencyStart + 1 + nextKeyOffset);
-assert.match(concurrencyBlock, /^      cancel-in-progress:\s*false\s*(?:#.*)?$/m, "release job concurrency must set cancel-in-progress: false");
+assert.doesNotMatch(source, /UINAF_CI|semantic-release/);
+assert.equal(concurrency["cancel-in-progress"], false);
+assert.equal(concurrency.queue, "max");
+assert.equal(jobs.plan.needs, "verify");
+assert.equal(jobs.plan.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'");
+assert.equal(jobs.build.needs, "plan");
+assert.equal(jobs.build.if, "needs.plan.outputs.version != ''");
 
-const pluginMatch = releaseJob.match(/@semantic-release\/github@(\d+)\.(\d+)\.(\d+)/);
-assert.ok(pluginMatch, "release job must pin @semantic-release/github version");
-const [major, minor, patch] = pluginMatch.slice(1).map(Number);
-const meetsMinimum = major > 12 || (major === 12 && (minor > 0 || (minor === 0 && patch >= 9)));
-assert.ok(meetsMinimum, `@semantic-release/github must be >= 12.0.9, found ${major}.${minor}.${patch}`);
-
-const releaserc = JSON.parse(readFileSync(new URL("../.releaserc.json", import.meta.url), "utf8"));
-const commitPlugin = releaserc.plugins.find(([name]) => name === "@jno21/semantic-release-github-commit");
-for (const role of ["author", "committer"]) {
-  assert.deepEqual(
-    [commitPlugin[1][`${role}Name`], commitPlugin[1][`${role}Email`]],
-    ["semantic-release-bot", "semantic-release-bot@martynus.net"],
-    `github-commit 1.0.1 only omits the legacy bot ${role} so GitHub can sign the VERSION commit`
-  );
+for (const [name, job] of Object.entries(jobs)) {
+  if (name !== "sign") {
+    assert.equal(job.environment, undefined);
+    assert.doesNotMatch(JSON.stringify(job), /secrets/);
+  }
+  if (name !== "publish") assert.notEqual(job.permissions.contents, "write");
 }
-const githubPlugin = releaserc.plugins?.find((entry) => Array.isArray(entry) && entry[0] === "@semantic-release/github");
-assert.ok(githubPlugin, ".releaserc.json must configure @semantic-release/github");
-assert.equal(githubPlugin[1]?.draftRelease, true, "@semantic-release/github must set draftRelease: true");
+assert.equal(jobs.sign.environment.name, "release");
+assert.doesNotMatch(JSON.stringify(jobs.sign), /actions\/checkout|make |scripts\//);
+assert.equal(jobs.sign.steps[0].with["artifact-ids"], "${{ needs.build.outputs.artifact-id }}");
 
-const order = [
-  "uses: cycjimmy/semantic-release-action@",
-  "uses: actions/attest@",
-  "gh attestation verify",
-  'gh release edit "$RELEASE_TAG" --draft=false',
-].map((mark) => releaseJob.indexOf(mark));
-assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)), "release job must build, attest, verify, then publish");
-const attestStep = releaseJob.split(/^      - /m).find((step) => step.includes("uses: actions/attest@"));
-assert.match(attestStep, /if: steps\.release\.outputs\.new_release_published == 'true'/, "attest only a zip that this run built");
-assert.match(attestStep, /subject-path: dist\/\*\.zip/, "attest the local build, never a downloaded draft");
-
+const signed = "${{ needs.sign.outputs.artifact-id }}";
+for (const job of [jobs.trial, jobs.attest]) {
+  const download = job.steps.find(step => step.uses?.startsWith("actions/download-artifact@"));
+  assert.equal(download.with["artifact-ids"], signed);
+}
+assert.ok(jobs.attest.needs.includes("trial"));
+assert.ok(jobs.publish.needs.includes("attest"));
+assert.equal(jobs.publish.with["artifact-id"], signed);
+assert.equal(jobs.inspect.if, "needs.publish.outputs.state == 'complete'");
+assert.equal(jobs.inspect.with["require-bloodletter"], true);
+for (const key of ["tag", "archives", "checksums"]) {
+  assert.equal(jobs.inspect.with[key], jobs.publish.with[key]);
+}
+assert.equal(jobs.sign.env.ARCHIVE, jobs.publish.with.archives);
+assert.equal(jobs.attest.steps.at(-1).with["subject-path"], `dist/${jobs.publish.with.archives}`);
 console.log("release-contract: ok");

@@ -1,10 +1,8 @@
 [tasks.verify]
 description = "Verify changed Endelito sources"
 sources = [
-  ".github/workflows/ci.yml",
-  ".releaserc.json",
+  ".github/workflows/release.yml",
   "Makefile",
-  "VERSION",
   "app/**",
   "scripts/smoke.sh",
   "scripts/test-*.mjs",

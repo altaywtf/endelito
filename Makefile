@@ -7,14 +7,11 @@ MACOS_DIR := $(CONTENTS_DIR)/MacOS
 RESOURCES_DIR := $(CONTENTS_DIR)/Resources
 DIST_DIR := dist
 PACKAGE_DIR := $(DIST_DIR)/$(APP_NAME)
-VERSION_FILE := VERSION
-RELEASE_VERSION ?= $(shell if test -f "$(VERSION_FILE)"; then tr -d '[:space:]' < "$(VERSION_FILE)"; else printf dev; fi)
-ARCH := $(shell uname -m)
+RELEASE_VERSION ?= dev
 APPLICATIONS_DIR ?= /Applications
 SOURCES_JSON := app/Resources/sources.json
-CODESIGN_IDENTITY ?=
 
-.PHONY: build build-app sign-release verify-release-signatures package-release notarize-release check-js test-bridge test-playback doctor run install uninstall smoke verify clean clean-app
+.PHONY: build build-app package-release check-js test-bridge test-playback doctor run install uninstall smoke verify clean clean-app
 
 build: build-app
 
@@ -31,30 +28,12 @@ build-app:
 	codesign --force --sign - "$(APP_DIR)"
 	du -sh "$(APP_DIR)"
 
-sign-release:
-	@test -n "$(CODESIGN_IDENTITY)" || { printf 'sign-release: CODESIGN_IDENTITY is required\n' >&2; exit 1; }
-	codesign --force --options runtime --timestamp --sign "$(CODESIGN_IDENTITY)" "$(APP_DIR)"
-	$(MAKE) verify-release-signatures
-
-verify-release-signatures:
-	codesign --verify --deep --strict --verbose=2 "$(APP_DIR)"
-	@codesign -d --verbose=4 "$(APP_DIR)" 2>&1 | grep -q 'Authority=Developer ID Application:'
-	@codesign -d --verbose=4 "$(APP_DIR)" 2>&1 | grep -q 'runtime'
-
-package-release:
-	@test -n "$(CODESIGN_IDENTITY)" || { printf 'package-release: CODESIGN_IDENTITY is required\n' >&2; exit 1; }
-	printf '%s\n' "$(RELEASE_VERSION)" > "$(VERSION_FILE)"
-	$(MAKE) build
-	$(MAKE) sign-release CODESIGN_IDENTITY="$(CODESIGN_IDENTITY)"
+package-release: smoke
 	rm -rf "$(DIST_DIR)"
 	mkdir -p "$(PACKAGE_DIR)"
 	cp -R "$(APP_DIR)" "$(PACKAGE_DIR)/"
-	cp "$(VERSION_FILE)" "$(PACKAGE_DIR)/"
+	printf '%s\n' "$(RELEASE_VERSION)" > "$(PACKAGE_DIR)/VERSION"
 	cp README.md LICENSE "$(PACKAGE_DIR)/"
-	(cd "$(DIST_DIR)" && ditto -c -k --sequesterRsrc --keepParent "$(APP_NAME)" "endelito-$(RELEASE_VERSION)-macos-$(ARCH).zip")
-
-notarize-release: package-release
-	scripts/notarize-release.sh "$(DIST_DIR)/endelito-$(RELEASE_VERSION)-macos-$(ARCH).zip" "$(PACKAGE_DIR)/$(APP_NAME).app"
 
 check-js:
 	node --check app/Resources/EndelitoBridge.js
@@ -81,7 +60,7 @@ uninstall:
 	@printf 'uninstall: removed %s\n' "$(APPLICATIONS_DIR)/$(APP_NAME).app"
 
 smoke: build
-	scripts/smoke.sh
+	scripts/smoke.sh "$(APP_DIR)" "$(RELEASE_VERSION)"
 
 verify:
 	$(MAKE) check-js
