@@ -89,15 +89,20 @@ jobs:
       - run: openssl pkcs8 -topk8 -nocrypt -out "$RUNNER_TEMP/notary.p8" <<< "$KEY"
         env:
           KEY: ${{ secrets.APPLE_NOTARY_API_KEY_P8 }}
-      - run: xcrun notarytool submit submit.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 90m --output-format plist > result.plist
-        env:
+      - id: submit
+        run: xcrun notarytool submit submit.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 90m --output-format plist > result.plist
+        env: &notary
           KEY_ID: ${{ vars.APPLE_NOTARY_API_KEY_ID }}
           ISSUER: ${{ vars.APPLE_NOTARY_API_ISSUER_ID }}
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/notary.p8"
       - run: plutil -p result.plist
       - run: plutil -extract status raw -o - result.plist | grep -Fx Accepted
         shell: bash
+      - name: Show Apple's rejection log
+        if: failure() && steps.submit.outcome != 'skipped' && hashFiles('result.plist') != ''
+        env: *notary
+        run: xcrun notarytool log "$(plutil -extract id raw -o - result.plist)" --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/notary.p8"
       - run: xcrun stapler staple Endelito/Endelito.app
       - run: mkdir dist
       - run: ditto -c -k --sequesterRsrc --keepParent Endelito "dist/$ARCHIVE"
