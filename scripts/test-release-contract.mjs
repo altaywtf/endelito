@@ -33,12 +33,22 @@ for (const job of [jobs.trial, jobs.attest]) {
 }
 assert.ok(jobs.attest.needs.includes("trial"));
 assert.ok(jobs.publish.needs.includes("attest"));
-assert.equal(jobs.publish.with["artifact-id"], signed);
+assert.deepEqual(jobs.publish.with, {
+  "artifact-id": signed,
+  "notes-id": "${{ needs.plan.outputs.notes-id }}",
+  binding: "${{ needs.plan.outputs.binding }}",
+});
 assert.equal(jobs.inspect.if, "needs.publish.outputs.state == 'complete'");
 assert.equal(jobs.inspect.with["require-bloodletter"], true);
-for (const key of ["tag", "archives", "checksums"]) {
-  assert.equal(jobs.inspect.with[key], jobs.publish.with[key]);
-}
-assert.equal(jobs.sign.env.ARCHIVE, jobs.publish.with.archives);
-assert.equal(jobs.attest.steps.at(-1).with["subject-path"], `dist/${jobs.publish.with.archives}`);
+const { tracks } = JSON.parse(readFileSync(new URL("../wax.json", import.meta.url), "utf8"));
+const stable = tracks.find(track => track.name === "stable");
+assert.equal(stable.title, "{tag}");
+assert.deepEqual(stable.assets, ["endelito-{version}-macos-arm64.zip"]);
+const version = "${{ needs.plan.outputs.version }}";
+const archive = stable.assets[0].replace("{version}", version);
+assert.equal(jobs.inspect.with.tag, stable.prefix + version);
+assert.equal(jobs.inspect.with.archives, archive);
+assert.equal(jobs.inspect.with.checksums, stable.manifest);
+assert.equal(jobs.sign.env.ARCHIVE, archive);
+assert.equal(jobs.attest.steps.at(-1).with["subject-path"], `dist/${archive}`);
 console.log("release-contract: ok");
