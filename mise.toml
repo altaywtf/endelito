@@ -7,5 +7,6 @@ sources = [
   "scripts/smoke.sh",
   "scripts/test-*.mjs",
   "tools/**",
+  "wax.json",
 ]
 run = "make verify"
