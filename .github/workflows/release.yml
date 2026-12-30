@@ -43,6 +43,7 @@ jobs:
       contents: read
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,72 +51,44 @@ jobs:
       - run: make package-release
         env:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+      - id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=dist/Endelito/Endelito.app
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/Endelito" | grep -Fx arm64
+          codesign --remove-signature "$app"
+          ditto -c -k --keepParent dist/Endelito unsigned.zip
+          echo "sha256=$(shasum -a 256 unsigned.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ github.run_attempt }}
-          path: dist/Endelito/
+          path: unsigned.zip
           if-no-files-found: error
 
   sign:
     needs: [plan, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.artifact-id != ''
-    runs-on: macos-26
-    timeout-minutes: 105
-    environment:
-      name: release
-      deployment: false
     permissions:
       actions: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    env:
-      ARCHIVE: endelito-${{ needs.plan.outputs.version }}-macos-arm64.zip
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.artifact-id }}
-          merge-multiple: true
-          path: Endelito
-      - run: chmod +x Endelito/Endelito.app/Contents/MacOS/Endelito
-      - run: codesign --verify --deep --strict Endelito/Endelito.app
-      - run: lipo -archs Endelito/Endelito.app/Contents/MacOS/Endelito | grep -Fx arm64
-        shell: bash
-      - uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
-        with:
-          p12-file-base64: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
-          p12-password: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
-      - run: codesign --force --options runtime --timestamp --sign "Developer ID Application" Endelito/Endelito.app
-      - run: ditto -c -k --sequesterRsrc --keepParent Endelito submit.zip
-      - run: openssl pkcs8 -topk8 -nocrypt -out "$RUNNER_TEMP/notary.p8" <<< "$KEY"
-        env:
-          KEY: ${{ secrets.APPLE_NOTARY_API_KEY_P8 }}
-      - id: submit
-        run: xcrun notarytool submit submit.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 90m --output-format plist > result.plist
-        env: &notary
-          KEY_ID: ${{ vars.APPLE_NOTARY_API_KEY_ID }}
-          ISSUER: ${{ vars.APPLE_NOTARY_API_ISSUER_ID }}
-      - run: plutil -p result.plist
-      - run: plutil -extract status raw -o - result.plist | grep -Fx Accepted
-        shell: bash
-      - name: Show Apple's rejection log
-        if: failure() && steps.submit.outcome != 'skipped' && hashFiles('result.plist') != ''
-        env: *notary
-        run: xcrun notarytool log "$(plutil -extract id raw -o - result.plist)" --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER"
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/notary.p8"
-      - run: xcrun stapler staple Endelito/Endelito.app
-      - run: mkdir dist
-      - run: ditto -c -k --sequesterRsrc --keepParent Endelito "dist/$ARCHIVE"
-      - run: shasum -a 256 "$ARCHIVE" > SHA256SUMS
-        working-directory: dist
-      - id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: signed-${{ github.run_attempt }}
-          path: dist/
-          compression-level: 0
-          if-no-files-found: error
+      contents: read
+    uses: uinaf/.github/.github/workflows/sign-app.yml@dd6a2c6ff7344c09e2cb0dda11a01f5a2009fb1c
+    with:
+      team: 54QY62678F
+      version: ${{ needs.plan.outputs.version }}
+      artifact-id: ${{ needs.build.outputs.artifact-id }}
+      sha256: ${{ needs.build.outputs.sha256 }}
+      profile: >-
+        {"app":"Endelito","executable":"Endelito","identifier":"local.endelito","architectures":["arm64"],
+        "archive":"endelito-{version}-macos-arm64.zip","folder":{"name":"Endelito","files":["LICENSE","README.md","VERSION"]},
+        "resources":["Resources/AppIcon.icns","Resources/EndelitoBridge.js","Resources/sources.json","Resources/MenuBarIconTemplate.png",
+        "Resources/AppIcon.iconset/icon_16x16.png","Resources/AppIcon.iconset/icon_16x16@2x.png",
+        "Resources/AppIcon.iconset/icon_32x32.png","Resources/AppIcon.iconset/icon_32x32@2x.png",
+        "Resources/AppIcon.iconset/icon_128x128.png","Resources/AppIcon.iconset/icon_128x128@2x.png",
+        "Resources/AppIcon.iconset/icon_256x256.png","Resources/AppIcon.iconset/icon_256x256@2x.png",
+        "Resources/AppIcon.iconset/icon_512x512.png","Resources/AppIcon.iconset/icon_512x512@2x.png"]}
 
   trial:
     needs: [plan, sign]
