@@ -17,7 +17,14 @@ assert.equal(jobs.build.if, "needs.plan.outputs.version != ''");
 
 for (const [name, job] of Object.entries(jobs)) {
   assert.equal(job.environment, undefined);
-  assert.doesNotMatch(JSON.stringify(job), /secrets/);
+  if (name === "sign") {
+    assert.deepEqual(job.secrets, {
+      APPLE_DEVELOPER_ID_CERTIFICATE_P12_BASE64: "${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}",
+      APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD: "${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}",
+      APPLE_NOTARY_API_KEY_P8: "${{ secrets.APPLE_NOTARY_API_KEY_P8 }}",
+    });
+    assert.doesNotMatch(JSON.stringify(job.with), /secrets/);
+  } else assert.doesNotMatch(JSON.stringify(job), /secrets/);
   if (name !== "publish") assert.notEqual(job.permissions.contents, "write");
 }
 assert.match(jobs.sign.uses, /^uinaf\/\.github\/\.github\/workflows\/sign-app\.yml@[a-f0-9]{40}$/);
