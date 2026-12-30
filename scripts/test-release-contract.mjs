@@ -16,15 +16,20 @@ assert.equal(jobs.build.needs, "plan");
 assert.equal(jobs.build.if, "needs.plan.outputs.version != ''");
 
 for (const [name, job] of Object.entries(jobs)) {
-  if (name !== "sign") {
-    assert.equal(job.environment, undefined);
-    assert.doesNotMatch(JSON.stringify(job), /secrets/);
-  }
+  assert.equal(job.environment, undefined);
+  assert.doesNotMatch(JSON.stringify(job), /secrets/);
   if (name !== "publish") assert.notEqual(job.permissions.contents, "write");
 }
-assert.equal(jobs.sign.environment.name, "release");
+assert.match(jobs.sign.uses, /^uinaf\/\.github\/\.github\/workflows\/sign-app\.yml@[a-f0-9]{40}$/);
 assert.doesNotMatch(JSON.stringify(jobs.sign), /actions\/checkout|make |scripts\//);
-assert.equal(jobs.sign.steps[0].with["artifact-ids"], "${{ needs.build.outputs.artifact-id }}");
+assert.equal(jobs.sign.with["artifact-id"], "${{ needs.build.outputs.artifact-id }}");
+assert.equal(jobs.sign.with.sha256, "${{ needs.build.outputs.sha256 }}");
+assert.equal(jobs.build.steps.at(-1).with.path, "unsigned.zip");
+const profile = JSON.parse(jobs.sign.with.profile);
+assert.equal(profile.identifier, "local.endelito");
+assert.deepEqual(profile.folder, { name: "Endelito", files: ["LICENSE", "README.md", "VERSION"] });
+assert.equal(jobs.sign.with.team, "54QY62678F");
+assert.deepEqual(profile.architectures, ["arm64"]);
 
 const signed = "${{ needs.sign.outputs.artifact-id }}";
 for (const job of [jobs.trial, jobs.attest]) {
@@ -49,6 +54,6 @@ const archive = stable.assets[0].replace("{version}", version);
 assert.equal(jobs.inspect.with.tag, stable.prefix + version);
 assert.equal(jobs.inspect.with.archives, archive);
 assert.equal(jobs.inspect.with.checksums, stable.manifest);
-assert.equal(jobs.sign.env.ARCHIVE, archive);
+assert.equal(profile.archive.replace("{version}", jobs.sign.with.version), archive);
 assert.equal(jobs.attest.steps.at(-1).with["subject-path"], `dist/${archive}`);
 console.log("release-contract: ok");
