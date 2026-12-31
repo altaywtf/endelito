@@ -10,17 +10,40 @@
   <a href="https://github.com/altaywtf/endelito/releases/latest"><b>Download for macOS 13 or later</b></a> · <a href="#privacy">Privacy</a>
 </p>
 
+## Install
+
+Endelito requires Apple silicon and macOS 13 or later. The app is signed and notarized.
+
+```sh
+brew install --cask altaywtf/tap/endelito
+```
+
+If you already installed Endelito from a ZIP, quit it and move `Endelito.app`
+out of Applications before running the command.
+
+To install manually, [download the latest ZIP](https://github.com/altaywtf/endelito/releases/latest).
+If the release includes `SHA256SUMS`, download it beside the ZIP and run
+`shasum -a 256 -c SHA256SUMS` in that directory. Unzip the download and move
+`Endelito.app` to Applications.
+
 ## First launch
 
-The download is signed and notarized for Apple silicon. If the release includes `SHA256SUMS`,
-download it beside the ZIP and run `shasum -a 256 -c SHA256SUMS` in that directory.
-
-1. Unzip the download and move `Endelito.app` to Applications.
-2. Open Endelito and choose **Show Player** from the menu bar to sign in.
-3. Choose a soundscape under **Source**.
+1. Open Endelito and choose **Show Player** from the menu bar to sign in.
+2. Choose a soundscape under **Source**.
 
 You stay signed in across restarts.
 If playback stops, choose **Show Player** and check for a prompt from Endel.
+
+## Update
+
+Quit Endelito before updating. If you installed it with Homebrew, run:
+
+```sh
+brew upgrade --cask altaywtf/tap/endelito
+```
+
+If you installed it manually, replace `Endelito.app` in Applications with the
+copy from the latest ZIP. Reopen Endelito after updating.
 
 ## Privacy
 
