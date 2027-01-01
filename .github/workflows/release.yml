@@ -36,7 +36,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: uinaf/.github/.github/workflows/plan-track.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
+    uses: uinaf/.github/.github/workflows/plan-track.yml@49590683566dc399dd4f20eaa31a4985600c98be # v6.8.1
 
   build:
     needs: plan
@@ -143,7 +143,7 @@ jobs:
       actions: read
       contents: write
       attestations: read
-    uses: uinaf/.github/.github/workflows/publish-track.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
+    uses: uinaf/.github/.github/workflows/publish-track.yml@49590683566dc399dd4f20eaa31a4985600c98be # v6.8.1
     with:
       policy: ${{ needs.plan.outputs.policy }}
       artifact-id: ${{ needs.sign.outputs.artifact-id }}
@@ -156,7 +156,7 @@ jobs:
     permissions:
       contents: read
       attestations: read
-    uses: uinaf/.github/.github/workflows/inspect-release.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
+    uses: uinaf/.github/.github/workflows/inspect-release.yml@49590683566dc399dd4f20eaa31a4985600c98be # v6.8.1
     with:
       require-bloodletter: true
       tag: v${{ needs.plan.outputs.version }}
@@ -171,7 +171,7 @@ jobs:
       contents: read
       attestations: read
       id-token: write
-    uses: uinaf/.github/.github/workflows/update-cask.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
+    uses: uinaf/.github/.github/workflows/update-cask.yml@49590683566dc399dd4f20eaa31a4985600c98be # v6.8.1
     secrets:
       HOMEBREW_APP_PRIVATE_KEY: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
     with:
