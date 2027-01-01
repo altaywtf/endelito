@@ -24,6 +24,11 @@ for (const [name, job] of Object.entries(jobs)) {
       APPLE_NOTARY_API_KEY_P8: "${{ secrets.APPLE_NOTARY_API_KEY_P8 }}",
     });
     assert.doesNotMatch(JSON.stringify(job.with), /secrets/);
+  } else if (name === "cask") {
+    assert.deepEqual(job.secrets, {
+      HOMEBREW_APP_PRIVATE_KEY: "${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}",
+    });
+    assert.doesNotMatch(JSON.stringify(job.with), /secrets/);
   } else assert.doesNotMatch(JSON.stringify(job), /secrets/);
   if (name !== "publish") assert.notEqual(job.permissions.contents, "write");
 }
@@ -46,6 +51,7 @@ for (const job of [jobs.trial, jobs.attest]) {
 assert.ok(jobs.attest.needs.includes("trial"));
 assert.ok(jobs.publish.needs.includes("attest"));
 assert.deepEqual(jobs.publish.with, {
+  policy: "${{ needs.plan.outputs.policy }}",
   "artifact-id": signed,
   "notes-id": "${{ needs.plan.outputs.notes-id }}",
   binding: "${{ needs.plan.outputs.binding }}",
@@ -55,6 +61,7 @@ assert.equal(jobs.inspect.with["require-bloodletter"], true);
 const { tracks } = JSON.parse(readFileSync(new URL("../wax.json", import.meta.url), "utf8"));
 const stable = tracks.find(track => track.name === "stable");
 assert.equal(stable.title, "{tag}");
+assert.equal(stable.destination, "tap");
 assert.deepEqual(stable.assets, ["endelito-{version}-macos-arm64.zip"]);
 const version = "${{ needs.plan.outputs.version }}";
 const archive = stable.assets[0].replace("{version}", version);
@@ -63,4 +70,20 @@ assert.equal(jobs.inspect.with.archives, archive);
 assert.equal(jobs.inspect.with.checksums, stable.manifest);
 assert.equal(profile.archive.replace("{version}", jobs.sign.with.version), archive);
 assert.equal(jobs.attest.steps.at(-1).with["subject-path"], `dist/${archive}`);
+assert.ok(jobs.cask.needs.includes("sign") && jobs.cask.needs.includes("publish") && jobs.cask.needs.includes("inspect"));
+assert.match(jobs.cask.uses, /^uinaf\/\.github\/\.github\/workflows\/update-cask\.yml@[a-f0-9]{40}$/);
+assert.deepEqual(jobs.cask.permissions, {
+  actions: "read",
+  contents: "read",
+  attestations: "read",
+  "id-token": "write",
+});
+assert.deepEqual(jobs.cask.with, {
+  policy: "${{ needs.plan.outputs.policy }}",
+  version,
+  "notes-id": "${{ needs.plan.outputs.notes-id }}",
+  binding: "${{ needs.publish.outputs.inspected-binding }}",
+  "artifact-id": signed,
+  smoke: "scripts/smoke.sh",
+});
 console.log("release-contract: ok");
