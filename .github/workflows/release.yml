@@ -36,7 +36,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: uinaf/.github/.github/workflows/plan-track.yml@08d699dd2c62e326e87ef0180515dcdd26755381 # v6.3.2
+    uses: uinaf/.github/.github/workflows/plan-track.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
 
   build:
     needs: plan
@@ -143,8 +143,9 @@ jobs:
       actions: read
       contents: write
       attestations: read
-    uses: uinaf/.github/.github/workflows/publish-track.yml@08d699dd2c62e326e87ef0180515dcdd26755381 # v6.3.2
+    uses: uinaf/.github/.github/workflows/publish-track.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
     with:
+      policy: ${{ needs.plan.outputs.policy }}
       artifact-id: ${{ needs.sign.outputs.artifact-id }}
       notes-id: ${{ needs.plan.outputs.notes-id }}
       binding: ${{ needs.plan.outputs.binding }}
@@ -155,9 +156,28 @@ jobs:
     permissions:
       contents: read
       attestations: read
-    uses: uinaf/.github/.github/workflows/inspect-release.yml@5959d592abcc7727d8b55a647ea53b340f095539 # v6.1.0
+    uses: uinaf/.github/.github/workflows/inspect-release.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
     with:
       require-bloodletter: true
       tag: v${{ needs.plan.outputs.version }}
       checksums: SHA256SUMS
       archives: endelito-${{ needs.plan.outputs.version }}-macos-arm64.zip
+
+  cask:
+    needs: [plan, sign, publish, inspect]
+    if: needs.publish.outputs.state == 'complete'
+    permissions:
+      actions: read
+      contents: read
+      attestations: read
+      id-token: write
+    uses: uinaf/.github/.github/workflows/update-cask.yml@3a9906ce6635e1dc3a075bfff4f5865f00bb8ad6
+    secrets:
+      HOMEBREW_APP_PRIVATE_KEY: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
+    with:
+      policy: ${{ needs.plan.outputs.policy }}
+      version: ${{ needs.plan.outputs.version }}
+      notes-id: ${{ needs.plan.outputs.notes-id }}
+      binding: ${{ needs.publish.outputs.inspected-binding }}
+      artifact-id: ${{ needs.sign.outputs.artifact-id }}
+      smoke: scripts/smoke.sh

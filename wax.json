@@ -13,7 +13,7 @@
       "manifest": "SHA256SUMS",
       "assets": ["endelito-{version}-macos-arm64.zip"],
       "package": "",
-      "destination": ""
+      "destination": "tap"
     }
   ]
 }
