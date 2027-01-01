@@ -7,7 +7,7 @@ optional.
 
 ```sh
 make build     # build/Endelito.app, ad-hoc signed
-make package-release RELEASE_VERSION=2.0.3  # stage an ad-hoc build in dist/Endelito
+make package-release  # stage an ad-hoc build in dist/Endelito
 make install   # copies it to /Applications; set APPLICATIONS_DIR to change
 ```
 
