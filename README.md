@@ -31,8 +31,8 @@ If the release includes `SHA256SUMS`, download it beside the ZIP and run
 1. Open Endelito and choose **Show Player** from the menu bar to sign in.
 2. Choose a soundscape under **Source**.
 
-Endelito keeps your WebKit session across restarts. If playback stops,
-choose **Show Player** and check for an Endel prompt or sign in again.
+Endelito keeps WebKit data across restarts, but you may need to sign in again.
+If playback stops, choose **Show Player** and check for an Endel prompt.
 
 ## Update
 

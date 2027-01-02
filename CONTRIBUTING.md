@@ -45,7 +45,9 @@ proven by hand.
 ## Issues and pull requests
 
 Bug reports need macOS and app versions, Mac architecture, install method and
-[sanitized](README.md#privacy) `make doctor` output (tools, local build, process and `state.json`).
+[sanitized](README.md#privacy) `make doctor` output. It checks tools, the local
+build, the process and whether `state.json` parses. Also remove your username
+from paths and any quoted `state.json` text.
 
 Use Conventional Commits and keep each pull request to one change. Report
 vulnerabilities through
