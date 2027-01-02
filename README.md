@@ -7,12 +7,12 @@
 <p align="center">
   Play <a href="https://play.endel.io/en">Endel</a> soundscapes from the macOS menu bar.
   <br />
-  <a href="https://github.com/altaywtf/endelito/releases/latest"><b>Download for macOS 13 or later</b></a> · <a href="#privacy">Privacy</a>
+  <a href="https://github.com/altaywtf/endelito/releases/latest"><b>Download for Mac</b></a> · <a href="#install">Homebrew</a> · <a href="#update">Update</a> · <a href="#privacy">Privacy</a>
 </p>
 
 ## Install
 
-The signed, notarized download requires Apple silicon and macOS 13 or later.
+Endelito requires Apple silicon and macOS 13 or later. The app is signed and notarized.
 
 ```sh
 brew install --cask altaywtf/tap/endelito
