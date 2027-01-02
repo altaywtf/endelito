@@ -12,7 +12,7 @@
 
 ## Install
 
-Endelito requires Apple silicon and macOS 13 or later. The app is signed and notarized.
+The signed, notarized download requires Apple silicon and macOS 13 or later.
 
 ```sh
 brew install --cask altaywtf/tap/endelito
@@ -31,8 +31,8 @@ If the release includes `SHA256SUMS`, download it beside the ZIP and run
 1. Open Endelito and choose **Show Player** from the menu bar to sign in.
 2. Choose a soundscape under **Source**.
 
-You stay signed in across restarts.
-If playback stops, choose **Show Player** and check for a prompt from Endel.
+Endelito keeps WebKit data across restarts, but you may need to sign in again.
+If playback stops, choose **Show Player** and check for an Endel prompt.
 
 ## Update
 

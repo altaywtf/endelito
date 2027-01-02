@@ -1,17 +1,15 @@
 # Agent Guide
 
-[Contributing](CONTRIBUTING.md) covers build, verify, UI checks, and
-invariants. The security-review invariant needs user approval.
-
 ## Rules
 
+- Get user approval and an explicit security review for the [listed capabilities](CONTRIBUTING.md#invariants).
 - When changing menu controls, bundle IDs, state paths, or build targets,
   update README and Contributing in the same change.
 
 ## Verification
 
-Docs-only changes need no build or UI check. `make doctor` snapshots the
-environment, build, processes, and state files for debugging.
+Docs-only changes need no local build or UI check. Otherwise follow
+[Build](CONTRIBUTING.md#build) and [Validate](CONTRIBUTING.md#validate).
 
 ## Delivery
 

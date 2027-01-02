@@ -8,7 +8,7 @@ optional.
 ```sh
 make build     # build/Endelito.app, ad-hoc signed
 make package-release  # stage an ad-hoc build in dist/Endelito
-make install   # copies it to /Applications; set APPLICATIONS_DIR to change
+make install   # rebuild and copy to /Applications (override APPLICATIONS_DIR)
 ```
 
 Builds target the minimum macOS version in [Info.plist](app/Info.plist).
@@ -44,9 +44,10 @@ proven by hand.
 
 ## Issues and pull requests
 
-Bug reports include macOS version, Mac architecture, install method, app
-version, and `make doctor` output, sanitized as in
-[Privacy](README.md#privacy).
+Bug reports need macOS and app versions, Mac architecture, install method and
+[sanitized](README.md#privacy) `make doctor` output. It checks tools, the local
+build, the process and whether `state.json` parses. Also remove your username
+from paths and any quoted `state.json` text.
 
 Use Conventional Commits and keep each pull request to one change. Report
 vulnerabilities through
